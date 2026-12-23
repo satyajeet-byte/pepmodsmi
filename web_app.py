@@ -1,12 +1,15 @@
 import csv
+import html
 import io
 import json
+import os
+import re
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from rdkit import Chem
@@ -18,6 +21,37 @@ from stitch import load_databases, sequence_to_smiles
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "data" / "merged_final_data.json"
 STATIC_DIR = BASE_DIR / "static"
+
+# Public address of the site, used in canonical links. Set SITE_URL when the site moves.
+SITE_URL = os.environ.get("SITE_URL", "https://pepmodsmi.onrender.com").rstrip("/")
+
+# One entry per tab. Each has its own URL, title and description for search engines.
+PAGES = {
+    "converter": {
+        "path": "/",
+        "title": "Peptide to SMILES Converter for Modified Peptides - PepModSMI",
+        "description": "Convert modified peptide sequences in MAP format to SMILES, 2D structure and molecular properties. Supports D-amino acids, PTMs and cyclic peptides.",
+        "heading": "Modified Peptide to SMILES Converter",
+    },
+    "catalogue": {
+        "path": "/catalogue",
+        "title": "Peptide Modification Catalogue with MAP Codes - PepModSMI",
+        "description": "Browse 1,650+ amino acid modifications and non-natural residues with their MAP codes. Filter by amino acid or modification type.",
+        "heading": "Peptide Modification Catalogue",
+    },
+    "batch": {
+        "path": "/batch",
+        "title": "Batch Peptide to SMILES Conversion (TXT, FASTA) - PepModSMI",
+        "description": "Convert up to 500 modified peptide sequences to SMILES at once from a TXT or FASTA file and download the results as CSV.",
+        "heading": "Batch Peptide to SMILES Conversion",
+    },
+    "syntax": {
+        "path": "/syntax",
+        "title": "MAP Format Syntax for Modified Peptides - PepModSMI",
+        "description": "How to write PTMs, terminal modifications, D-amino acids, non-natural residues and cyclization in MAP format, with examples.",
+        "heading": "MAP Format Syntax Guide",
+    },
+}
 
 MAX_SEQ_LEN = 2000
 MAX_BATCH_SIZE = 500
@@ -97,12 +131,68 @@ def parse_batch_text(text: str, filename: str) -> list[tuple[str, str]]:
     return records
 
 
-@app.get("/")
-def serve_index():
-    index_file = STATIC_DIR / "index.html"
-    if index_file.exists():
-        return FileResponse(str(index_file))
-    return JSONResponse({"status": "ok", "docs": "/docs", "message": "PepModSMI API is running."})
+def replace_once(pattern: str, value: str, page: str) -> str:
+    """Replace the single match of pattern; fail loudly if index.html no longer has it."""
+    page, count = re.subn(pattern, lambda m: m.group(1) + value + m.group(2), page, flags=re.S)
+    if count != 1:
+        raise RuntimeError(f"index.html: expected 1 match for {pattern!r}, found {count}")
+    return page
+
+
+def catalogue_rows(items: list[dict]) -> str:
+    """Plain table rows, so the first catalogue page is readable without JavaScript."""
+    rows = []
+    for item in items:
+        cells = (
+            item.get("Natural Amino Acid"),
+            item.get("Modifications"),
+            item.get("Type"),
+            item.get("User Input") or item.get("MAP notation"),
+            item.get("Actual PDB code"),
+        )
+        rows.append("<tr>" + "".join(f'<td class="px-4 py-2.5">{html.escape(str(c or ""))}</td>' for c in cells) + "<td></td></tr>")
+    return "".join(rows)
+
+
+def render_page(tab: str) -> str:
+    """Fill index.html with one tab's title, description, heading and visible section."""
+    info = PAGES[tab]
+    url = html.escape(SITE_URL + info["path"])
+    title, description = html.escape(info["title"]), html.escape(info["description"])
+    page = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+
+    page = replace_once(r"(<title>).*?(</title>)", title, page)
+    page = replace_once(r'(<meta name="description" content=").*?(")', description, page)
+    page = replace_once(r'(<link rel="canonical" href=").*?(")', url, page)
+    page = replace_once(r'(<meta property="og:title" content=").*?(")', title, page)
+    page = replace_once(r'(<meta property="og:description" content=").*?(")', description, page)
+    page = replace_once(r'(<meta property="og:url" content=").*?(")', url, page)
+    page = replace_once(r'(<span id="page-heading"[^>]*>).*?(</span>)', html.escape(info["heading"]), page)
+
+    client_pages = {name: {**p, "url": SITE_URL + p["path"]} for name, p in PAGES.items()}
+    data = json.dumps(client_pages).replace("<", "\\u003c")
+    page = replace_once(r'(<script type="application/json" id="page-data">).*?(</script>)', data, page)
+
+    if tab != "converter":
+        page = replace_once(r'(<section id="tab-converter" class="tab-panel)( )', " hidden", page)
+        page = replace_once(rf'(<section id="tab-{tab}" class="tab-panel) hidden(.*?>)', "", page)
+    if tab == "catalogue":
+        page = replace_once(r'(<tbody id="cat-tbody"[^>]*>).*?(</tbody>)', catalogue_rows(CATALOGUE_RAW[:50]), page)
+    return page
+
+
+RENDERED_PAGES = {name: render_page(name) for name in PAGES}
+
+
+def add_page_route(tab: str) -> None:
+    def serve_page():
+        return HTMLResponse(RENDERED_PAGES[tab])
+
+    app.add_api_route(PAGES[tab]["path"], serve_page, methods=["GET", "HEAD"], include_in_schema=False)
+
+
+for _tab in PAGES:
+    add_page_route(_tab)
 
 
 @app.get("/api/health")
