@@ -84,7 +84,7 @@ class ConvertRequest(BaseModel):
     include_molblock: bool = True
 
 
-def mol_to_svg(mol: Chem.Mol, width: int = 680, height: int = 340) -> str:
+def mol_to_svg(mol: Chem.Mol, width: int = 680, height: int = 440) -> str:
     drawer = rdMolDraw2D.MolDraw2DSVG(width, height)
     opts = drawer.drawOptions()
     opts.clearBackground = False
