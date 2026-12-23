@@ -49,6 +49,30 @@
     .chain-scroll::-webkit-scrollbar-track { background: transparent; }
     .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    /* Explainer / FAQ */
+    .faq-card { display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; color: #475569; }
+    .faq-card h3 { font-size: 1.125rem; line-height: 1.4; font-weight: 600; color: #0f172a; text-wrap: balance; }
+    .faq-card h3 + p { margin-top: .375rem; font-size: .875rem; line-height: 1.6; }
+    .faq-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-top: auto; padding-top: 1.25rem; font-size: .875rem; font-weight: 600; }
+    .faq-actions a { color: #4338ca; text-decoration: underline; text-decoration-color: #c7d2fe; text-underline-offset: 4px; }
+    .faq-actions a:hover { text-decoration-color: currentColor; }
+    .faq-try { padding: .5rem .875rem; border-radius: .75rem; background: #4f46e5; color: #fff; transition: background .15s; }
+    .faq-try:hover { background: #4338ca; }
+    .faq-code { display: block; margin: .375rem auto 0; padding: .375rem .5rem; border-radius: .5rem; background: #ecfdf5; color: #065f46; font: 600 .75rem 'JetBrains Mono', ui-monospace, monospace; transition: background .15s; }
+    .faq-code:hover { background: #d1fae5; }
+    .bead { padding: .375rem .5rem; border: 1px solid; border-radius: .625rem; }
+    .bead-std { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+    .bead-d { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
+    .bead-mod { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+    .ring-bead { fill: #eef2ff; stroke: #a5b4fc; stroke-width: 1.5; }
+    .ring-text { fill: #3730a3; font: 600 16px 'JetBrains Mono', ui-monospace, monospace; text-anchor: middle; }
+    .mod-row { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; }
+    .mod-row dd { font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .mod-row::after { content: ""; grid-column: 1 / -1; width: var(--w); height: 6px; border-radius: 0 4px 4px 0; background: #4f46e5; }
+    .hand-btn { padding: .375rem .875rem; border-radius: .5rem; color: #cbd5e1; transition: background .15s, color .15s; }
+    .hand-btn[aria-pressed="true"] { background: #fbbf24; color: #0f172a; }
+    #ala[data-hand="L"] .hand-d, #ala[data-hand="D"] .hand-l { display: none; }
+    #faq button:focus-visible, #faq a:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
   </style>
   <script type="application/ld+json">
   {
@@ -241,33 +265,110 @@
         </div>
       </div>
 
-      <!-- About & FAQ: plain text that search engines and new users can read -->
-      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-4 text-sm text-slate-600 leading-relaxed">
-        <h2 class="text-base font-semibold text-slate-800">Convert a modified peptide sequence to SMILES</h2>
-        <p>PepModSMI is a free online tool that turns a peptide sequence into SMILES, including peptides with chemical modifications. Type the sequence in MAP format and select <strong>Convert to SMILES</strong>. You get the isomeric SMILES, a 2D structure that you can download as SVG or MOL, and properties such as molecular weight, LogP and TPSA.</p>
-        <h2 class="text-base font-semibold text-slate-800">Frequently asked questions</h2>
-        <dl class="space-y-4">
-          <div>
-            <dt class="font-semibold text-slate-800">What is SMILES?</dt>
-            <dd class="mt-1">SMILES (Simplified Molecular Input Line Entry System) writes a molecule as a single line of text. Chemistry software can read it to draw the structure or calculate properties. Isomeric SMILES also records stereochemistry, so L- and D-amino acids stay different.</dd>
-          </div>
-          <div>
-            <dt class="font-semibold text-slate-800">What is MAP format?</dt>
-            <dd class="mt-1">MAP (Modification and Annotation in Proteins) extends the FASTA format. Modifications are written in curly braces next to the one-letter amino acid code. For example, <code>A{d}</code> is D-alanine and <code>S{ptm:phos}</code> is phosphoserine. See the <a href="/syntax" class="text-indigo-600 underline">syntax guide</a> or the <a href="https://arxiv.org/abs/2505.03403" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline">MAP format paper</a>.</dd>
-          </div>
-          <div>
-            <dt class="font-semibold text-slate-800">Which peptide modifications are supported?</dt>
-            <dd class="mt-1">The database has 1,653 entries, including post-translational modifications, N- and C-terminal modifications and non-natural residues. You can search them in the <a href="/catalogue" class="text-indigo-600 underline">modification catalogue</a>.</dd>
-          </div>
-          <div>
-            <dt class="font-semibold text-slate-800">Can I convert cyclic peptides to SMILES?</dt>
-            <dd class="mt-1">Yes. Add <code>{cyc:n-c}</code> for head-to-tail cyclization, or <code>{cyc:2-4}</code> to join residues 2 and 4, for example with a disulfide bond between two cysteines.</dd>
-          </div>
-          <div>
-            <dt class="font-semibold text-slate-800">Can I convert many peptides at once?</dt>
-            <dd class="mt-1">Yes. The <a href="/batch" class="text-indigo-600 underline">batch page</a> accepts a TXT or FASTA file with up to 500 sequences and gives the results as a CSV file.</dd>
-          </div>
-        </dl>
+      <!-- Explainer / FAQ: each question is answered with a small picture and one or two sentences -->
+      <div id="faq" class="pt-8 sm:pt-12 space-y-6">
+        <div class="max-w-2xl">
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Convert a modified peptide sequence to SMILES</h2>
+          <p class="mt-2 text-sm sm:text-base text-slate-600">PepModSMI is a free online tool. Type a sequence and get its SMILES, a 2D structure and its molecular properties.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+          <!-- What is SMILES? -->
+          <article class="md:col-span-2 lg:col-span-7 hero-bg rounded-2xl text-slate-300 p-6 sm:p-7 flex flex-col">
+            <div class="flex flex-col sm:flex-row gap-6 flex-1">
+              <div class="flex-1 flex flex-col items-start">
+                <h3 class="text-lg font-semibold text-white">What is SMILES?</h3>
+                <p class="mt-2 text-sm leading-relaxed">A molecule written as one line of text, so software can read it. Isomeric SMILES also keeps the 3D handedness: switch alanine from L to D and <strong class="font-semibold text-amber-400">@</strong> becomes <strong class="font-semibold text-amber-400">@@</strong>.</p>
+                <div class="mt-5 inline-flex rounded-xl bg-slate-950/60 p-1 text-sm font-semibold" role="group" aria-label="Alanine form">
+                  <button type="button" class="hand-btn" data-hand="L" aria-pressed="true">L-alanine</button>
+                  <button type="button" class="hand-btn" data-hand="D" aria-pressed="false">D-alanine</button>
+                </div>
+              </div>
+              <svg id="ala" data-hand="L" viewBox="20 8 226 192" class="w-full max-w-[15rem] mx-auto sm:mx-0 shrink-0" role="img" aria-label="2D structure of alanine">
+                <g stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" fill="none">
+                  <path d="M100 92L66 112M100 92L152 122M155 122V168M149 122V168M152 122L186 102"/>
+                  <path class="hand-l" stroke="#fbbf24" d="M99 84h2M97.5 76h5M96 68h8M94.5 60h11M93 52h14"/>
+                  <path class="hand-d" stroke="#fbbf24" fill="#fbbf24" stroke-linejoin="round" stroke-width="1" d="M100 92L92.5 50h15z"/>
+                </g>
+                <g font-size="19" font-weight="600" text-anchor="middle">
+                  <text x="46" y="128" fill="#e2e8f0">CH₃</text><text x="106" y="38" fill="#7dd3fc">NH₂</text>
+                  <text x="152" y="190" fill="#fda4af">O</text><text x="204" y="104" fill="#fda4af">OH</text>
+                </g>
+              </svg>
+            </div>
+            <p class="mt-5 rounded-xl bg-slate-950/60 px-4 sm:px-5 py-4 font-mono text-xl sm:text-3xl lg:text-4xl text-slate-200 whitespace-nowrap overflow-x-auto" aria-live="polite">C[C<span id="ala-at" class="text-amber-400 font-semibold">@</span>H](<span class="text-sky-300">N</span>)C(=<span class="text-rose-300">O</span>)<span class="text-rose-300">O</span></p>
+          </article>
+
+          <!-- What is MAP format? -->
+          <article class="faq-card md:col-span-2 lg:col-span-5">
+            <h3>What is MAP format?</h3>
+            <p>A normal peptide sequence, with each modification written in curly braces after its residue.</p>
+            <div class="mt-5 flex flex-wrap items-center gap-1 font-mono text-sm sm:text-lg font-semibold" aria-label="Example sequence GA{d}CS{ptm:phos}K">
+              <span class="bead bead-std">G</span><span class="bead bead-d">A{d}</span><span class="bead bead-std">C</span><span class="bead bead-mod">S{ptm:phos}</span><span class="bead bead-std">K</span>
+            </div>
+            <dl class="mt-5 text-sm divide-y divide-slate-100">
+              <div class="flex justify-between gap-4 py-2"><dt class="font-mono text-slate-800">G, C, K</dt><dd>standard amino acids</dd></div>
+              <div class="flex justify-between gap-4 py-2"><dt class="font-mono text-rose-700">A{d}</dt><dd>D-alanine</dd></div>
+              <div class="flex justify-between gap-4 py-2"><dt class="font-mono text-amber-800">S{ptm:phos}</dt><dd>phosphoserine</dd></div>
+            </dl>
+            <div class="faq-actions">
+              <button type="button" class="example-btn faq-try" data-seq="GA{d}CS{ptm:phos}K">Try this sequence</button>
+              <a href="/syntax">Syntax guide</a>
+              <a href="https://arxiv.org/abs/2505.03403" target="_blank" rel="noopener noreferrer">Read the paper</a>
+            </div>
+          </article>
+
+          <!-- Cyclic peptides -->
+          <article class="faq-card lg:col-span-5">
+            <h3>Can I convert cyclic peptides to SMILES?</h3>
+            <p>Yes. Close the ring end to end, or link two residues such as a pair of cysteines.</p>
+            <div class="mt-4 grid grid-cols-2 gap-4 text-center flex-1 content-center">
+              <figure class="flex flex-col items-center justify-end">
+                <svg viewBox="0 0 150 130" class="w-full max-w-[12rem]" role="img" aria-label="Four residues joined in a ring">
+                  <path d="M40 30H110V100H40" fill="none" stroke="#cbd5e1" stroke-width="3"/><path d="M40 30V100" stroke="#10b981" stroke-width="4"/>
+                  <g class="ring-bead"><circle cx="40" cy="30" r="17"/><circle cx="110" cy="30" r="17"/><circle cx="110" cy="100" r="17"/><circle cx="40" cy="100" r="17"/></g>
+                  <g class="ring-text"><text x="40" y="35.5">A</text><text x="110" y="35.5">C</text><text x="110" y="105.5">D</text><text x="40" y="105.5">E</text></g>
+                </svg>
+                <figcaption class="mt-2 text-xs text-slate-500">Head to tail<button type="button" class="example-btn faq-code" data-seq="ACDE{cyc:n-c}">Try ACDE{cyc:n-c}</button></figcaption>
+              </figure>
+              <figure class="flex flex-col items-center justify-end">
+                <svg viewBox="0 0 170 130" class="w-full max-w-[13.6rem]" role="img" aria-label="Four residues in a chain with a disulfide bridge between residues 2 and 4">
+                  <path d="M22 96H148" stroke="#cbd5e1" stroke-width="3"/><path d="M64 96V48a14 14 0 0 1 14-14h56a14 14 0 0 1 14 14V96" fill="none" stroke="#10b981" stroke-width="4"/>
+                  <rect x="86" y="22" width="40" height="24" rx="12" fill="#ecfdf5"/><text x="106" y="39" text-anchor="middle" font-size="13" font-weight="600" fill="#065f46">S–S</text>
+                  <g class="ring-bead"><circle cx="22" cy="96" r="17"/><circle cx="64" cy="96" r="17"/><circle cx="106" cy="96" r="17"/><circle cx="148" cy="96" r="17"/></g>
+                  <g class="ring-text"><text x="22" y="101.5">A</text><text x="64" y="101.5">C</text><text x="106" y="101.5">D</text><text x="148" y="101.5">C</text></g>
+                </svg>
+                <figcaption class="mt-2 text-xs text-slate-500">Disulfide bridge<button type="button" class="example-btn faq-code" data-seq="ACDC{cyc:2-4}">Try ACDC{cyc:2-4}</button></figcaption>
+              </figure>
+            </div>
+          </article>
+
+          <!-- Supported modifications: counts by MAP notation in data/merged_final_data.json -->
+          <article class="faq-card lg:col-span-4">
+            <h3>Which peptide modifications are supported?</h3>
+            <p>1,653 entries, and you can search them all.</p>
+            <dl class="mt-5 space-y-3 text-sm flex-1">
+              <div class="mod-row" style="--w:100%"><dt>Non-natural residues</dt><dd>1,103</dd></div>
+              <div class="mod-row" style="--w:23.8%"><dt>Post-translational</dt><dd>263</dd></div>
+              <div class="mod-row" style="--w:14.1%"><dt>N-terminal</dt><dd>155</dd></div>
+              <div class="mod-row" style="--w:10.2%"><dt>C-terminal</dt><dd>112</dd></div>
+              <div class="mod-row" style="--w:1.8%"><dt>D-amino acids</dt><dd>20</dd></div>
+            </dl>
+            <div class="faq-actions"><a href="/catalogue">Browse the catalogue</a></div>
+          </article>
+
+          <!-- Batch -->
+          <article class="faq-card md:col-span-2 lg:col-span-3">
+            <h3>Can I convert many peptides at once?</h3>
+            <p>Yes, up to 500 from one TXT or FASTA file.</p>
+            <div class="mt-5 flex-1 flex flex-col md:flex-row lg:flex-col gap-2 md:items-center lg:items-stretch font-mono text-xs">
+              <div class="w-full rounded-lg bg-slate-100 px-3 py-2.5 leading-relaxed text-slate-700"><span class="text-slate-500">&gt;pep1</span><br>ACDEFG<br><span class="text-slate-500">&gt;pep2</span><br>A{d}CYQS</div>
+              <svg viewBox="0 0 24 24" class="w-5 h-5 mx-auto shrink-0 text-indigo-500 md:-rotate-90 lg:rotate-0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg>
+              <div class="w-full rounded-lg bg-slate-950 px-3 py-2.5 leading-relaxed text-emerald-300 overflow-hidden"><span class="text-slate-400">id,sequence,smiles</span><br><span class="block truncate">pep1,ACDEFG,C[C@H](N)C(=O)N[C@@H](CS)…</span><span class="block truncate">pep2,A{d}CYQS,C[C@@H](N)C(=O)N[C@@H](CS)…</span></div>
+            </div>
+            <div class="faq-actions"><a href="/batch">Open batch convert</a></div>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -782,6 +883,18 @@
     document.querySelectorAll(".example-btn").forEach((btn) => btn.addEventListener("click", () => {
       document.getElementById("seq-input").value = btn.dataset.seq;
       runConvert();
+    }));
+
+    // FAQ: L/D alanine switch, and scroll up to the result when an example is tried from there
+    document.querySelectorAll(".hand-btn").forEach((btn) => btn.addEventListener("click", () => {
+      const hand = btn.dataset.hand;
+      document.querySelectorAll(".hand-btn").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      document.getElementById("ala").dataset.hand = hand;
+      document.getElementById("ala-at").textContent = hand === "L" ? "@" : "@@";
+    }));
+    document.querySelectorAll("#faq .example-btn").forEach((btn) => btn.addEventListener("click", () => {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
     }));
 
     document.getElementById("copy-smiles-btn").addEventListener("click", async () => {
