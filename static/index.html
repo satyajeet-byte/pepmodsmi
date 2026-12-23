@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PepModSMI — Modified Peptide to SMILES</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .hero-bg {
+      background:
+        radial-gradient(circle at 18% 0%, rgba(79, 70, 229, 0.28), transparent 46%),
+        radial-gradient(circle at 86% 12%, rgba(14, 165, 233, 0.16), transparent 40%),
+        linear-gradient(135deg, #0b1224 0%, #131f3b 55%, #0f172a 100%);
+    }
+    .dot-grid {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    #svg-inner svg {
+      max-width: 100%;
+      height: auto;
+      transform-origin: center center;
+      transition: transform 0.16s ease;
+    }
+    .chain-scroll::-webkit-scrollbar { height: 6px; }
+    .chain-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .chain-scroll::-webkit-scrollbar-track { background: transparent; }
+    .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-100/80 text-slate-900 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl border border-slate-700/80">
+    <span id="toast-msg"></span>
+    <button id="toast-action" class="hidden px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold transition">Go to Convert →</button>
+  </div>
+
+  <!-- Header & Navigation -->
+  <header class="hero-bg text-white border-b border-slate-800/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-0">
+      <div class="flex flex-wrap items-start sm:items-center justify-between gap-4 pb-5">
+        <div class="flex items-center gap-3.5">
+          <!-- Minimal Molecule Icon Mark -->
+          <div class="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shadow-inner shrink-0">
+            <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="7" cy="14" r="3" fill="#818cf8" />
+              <circle cx="14" cy="7" r="3" fill="#38bdf8" />
+              <circle cx="21" cy="14" r="3" fill="#34d399" />
+              <circle cx="14" cy="21" r="2.7" fill="#fbbf24" />
+              <path d="M9.3 11.7L11.7 9.3M16.3 9.3L18.7 11.7M18.7 16.3L16.3 18.7M11.7 18.7L9.3 16.3" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">PepModSMI</h1>
+              <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-white/10 text-indigo-200 border border-white/10">MAP → SMILES</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Convert modified peptide sequences into isomeric SMILES, 2D structures, and physicochemical properties.</p>
+          </div>
+        </div>
+
+        <!-- Live Health / DB Status Pill -->
+        <div id="health-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/70 border border-slate-700/80 text-xs text-slate-200 shadow-sm">
+          <span id="health-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="health-text">Loading database...</span>
+        </div>
+      </div>
+
+      <!-- Cohesive Tab Bar -->
+      <nav role="tablist" aria-label="PepModSMI sections" class="flex items-center gap-1 overflow-x-auto pb-0 -mb-px">
+        <button role="tab" data-tab="converter" aria-selected="true" class="tab-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-indigo-400 bg-slate-100/95 text-slate-900 transition whitespace-nowrap">
+          <svg class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3v4.5m4.5-4.5v4.5M4.5 9.75h15M6 21h12a1.5 1.5 0 001.5-1.5V6.75A1.5 1.5 0 0018 5.25H6A1.5 1.5 0 004.5 6.75V19.5A1.5 1.5 0 006 21z"/></svg>
+          <span>Convert</span>
+        </button>
+        <button role="tab" data-tab="catalogue" aria-selected="false" class="tab-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span>Modifications</span>
+        </button>
+        <button role="tab" data-tab="batch" aria-selected="false" class="tab-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+          <span>Batch</span>
+        </button>
+        <button role="tab" data-tab="syntax" aria-selected="false" class="tab-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span>Syntax guide</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-5">
+
+    <!-- ==================== TAB 1: CONVERT ==================== -->
+    <section id="tab-converter" class="tab-panel space-y-5">
+      <!-- Unified Input & Sequence Visualizer Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <label for="seq-input" class="text-sm font-semibold text-slate-800">Peptide Sequence (MAP Format)</label>
+            <p class="text-xs text-slate-500">Enter standard single-letter residues with optional D-amino acid, PTM, terminal, NNR, or cyclization tags.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-400 font-medium mr-0.5">Examples:</span>
+            <button class="example-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-medium transition border border-transparent hover:border-indigo-200" data-seq="ACDEFG">Linear</button>
+            <button class="example-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-medium transition border border-transparent hover:border-indigo-200" data-seq="A{d}CYQS">D-amino acid</button>
+            <button class="example-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-medium transition border border-transparent hover:border-indigo-200" data-seq="ACDE{cyc:n-c}">Head-to-tail</button>
+            <button class="example-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-medium transition border border-transparent hover:border-indigo-200" data-seq="ACDC{cyc:2-4}">Disulfide</button>
+            <button class="example-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-medium transition border border-transparent hover:border-indigo-200" data-seq="A{nt:DiMe1}CDEF">N-terminal mod</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <input id="seq-input" type="text" maxlength="2000" spellcheck="false" value="ACDA{d}GHIKW" placeholder="e.g. ACDA{d}GHIKW or ACDE{cyc:n-c}"
+              class="w-full font-mono text-sm pl-4 pr-10 py-3 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/80 focus:border-indigo-500 transition" />
+            <button id="clear-seq-btn" type="button" title="Clear sequence" aria-label="Clear sequence" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded">✕</button>
+          </div>
+          <button id="convert-btn" type="button" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition whitespace-nowrap min-w-[175px]">
+            <svg id="convert-spinner" class="hidden w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+            <span id="convert-btn-text">Convert to SMILES</span>
+          </button>
+        </div>
+
+        <!-- Interactive Residue Chain Visualizer -->
+        <div class="pt-1 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="font-medium text-slate-600">Sequence Chain</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-100 border border-indigo-300"></span>Standard L-AA</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-100 border border-rose-300"></span>D-Amino Acid</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-100 border border-amber-300"></span>PTM / Term / NNR</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-100 border border-emerald-300"></span>Cyclization</span>
+            </div>
+            <span id="chain-count" class="font-mono text-slate-500"></span>
+          </div>
+
+          <div id="chain" class="chain-scroll flex items-center gap-0 overflow-x-auto py-2 px-1 min-h-[54px] bg-slate-50/70 rounded-xl border border-slate-200/70" aria-label="Parsed peptide residue chain"></div>
+          <div id="cyc-badges" class="hidden flex flex-wrap items-center gap-2 pt-0.5"></div>
+        </div>
+
+        <div id="conv-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm px-4 py-3 flex items-start gap-2.5" role="alert">
+          <svg class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+          <span id="conv-error-text"></span>
+        </div>
+      </div>
+
+      <!-- Results Split View -->
+      <div id="conv-result" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left: 2D Structure Card -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold text-slate-800">2D Chemical Structure</h2>
+              <span id="preview-mode-badge" class="hidden text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Offline Preview</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button id="zoom-out" type="button" title="Zoom out" class="px-2 py-1 rounded-md hover:bg-white text-slate-700 font-semibold">−</button>
+                <button id="zoom-fit" type="button" title="Reset zoom" class="px-2 py-1 rounded-md hover:bg-white text-slate-600 font-mono text-[11px]">100%</button>
+                <button id="zoom-in" type="button" title="Zoom in" class="px-2 py-1 rounded-md hover:bg-white text-slate-700 font-semibold">+</button>
+              </div>
+              <button id="dl-svg-btn" type="button" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-indigo-300 text-slate-700 transition">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                Download SVG
+              </button>
+              <button id="dl-mol-btn" type="button" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-indigo-300 text-slate-700 transition">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                Download MOL
+              </button>
+            </div>
+          </div>
+
+          <div id="svg-box" class="dot-grid mt-4 rounded-xl border border-slate-200/80 min-h-[370px] flex items-center justify-center p-4 overflow-auto">
+            <div id="svg-inner" class="w-full flex items-center justify-center"></div>
+          </div>
+        </div>
+
+        <!-- Right: SMILES + Physicochemical Properties -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- SMILES Card -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-slate-800">Isomeric SMILES</h2>
+                <span id="smiles-len" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-500"></span>
+              </div>
+              <button id="copy-smiles-btn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
+                <span id="copy-smiles-label">Copy SMILES</span>
+              </button>
+            </div>
+            <textarea id="smiles-out" readonly rows="4" aria-label="Generated isomeric SMILES"
+              class="w-full resize-none font-mono text-xs leading-relaxed bg-slate-950 text-emerald-300 border border-slate-800 rounded-xl p-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+
+          <!-- Properties Card -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3.5">
+              <h2 class="text-sm font-semibold text-slate-800">Physicochemical Properties</h2>
+              <span class="text-[11px] text-slate-400">Computed via RDKit</span>
+            </div>
+            <dl id="props-grid" class="grid grid-cols-2 gap-2.5"></dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MODIFICATIONS CATALOGUE ==================== -->
+    <section id="tab-catalogue" class="tab-panel hidden space-y-4">
+      <!-- Filter Bar Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm space-y-3.5">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-5 relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+            <input id="cat-search" aria-label="Search modifications" type="text" placeholder="Search modification, PDB code, MAP tag, or amino acid..."
+              class="w-full text-sm pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="md:col-span-3">
+            <select id="cat-aa" aria-label="Filter by Amino Acid" class="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">All Amino Acids</option>
+              <option>Alanine</option><option>Arginine</option><option>Asparagine</option><option>Aspartic</option>
+              <option>Cysteine</option><option>Glutamic</option><option>Glutamine</option><option>Glycine</option>
+              <option>Histidine</option><option>Isoleucine</option><option>Leucine</option><option>Lysine</option>
+              <option>Methionine</option><option>Phenylalanine</option><option>Proline</option><option>Serine</option>
+              <option>Threonine</option><option>Tryptophan</option><option>Tyrosine</option><option>Valine</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <select id="cat-type" aria-label="Filter by Modification Type" class="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">All Modification Types</option>
+              <option>Methylation</option><option>Hydroxylation</option><option>Acetylation</option>
+              <option>Amidation</option><option>N-methylamide</option><option>D-peptide</option>
+              <option>Fluorination</option><option>Aldehyde</option><option>Phosphorylation</option>
+              <option>Chlorination</option><option>Beta-amino acid</option><option>Oxidation</option>
+              <option>Dimethylation</option><option>Carboxylation</option><option>Ethylation</option>
+              <option>Alcohol</option><option>Carbamoylation</option><option>Arylation</option>
+              <option>Dansylation</option><option>Cyanation</option><option>Succinylation</option>
+              <option>Trimethylation</option><option>Benzoylation</option><option>Bromination</option>
+              <option>Carboxymethylation</option>
+            </select>
+          </div>
+          <div class="md:col-span-1 flex">
+            <button id="cat-reset" type="button" class="w-full text-xs font-semibold px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-indigo-300 text-slate-700 transition">Reset</button>
+          </div>
+        </div>
+
+        <!-- Top Pagination Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex items-center gap-3">
+            <span id="cat-count" class="font-medium text-slate-600">Loading...</span>
+            <label class="inline-flex items-center gap-1.5 text-slate-500">
+              Rows:
+              <select id="cat-limit" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="80">80</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="cat-prev px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium text-slate-700 transition">← Previous</button>
+            <span class="cat-page-label font-mono text-slate-600 px-1">Page 1 / 1</span>
+            <button class="cat-next px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium text-slate-700 transition">Next →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Table Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="table-scroll max-h-[620px] overflow-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="sticky top-0 z-10 bg-slate-50/95 backdrop-blur border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Amino Acid</th>
+                <th class="px-4 py-3 font-semibold">Modification</th>
+                <th class="px-4 py-3 font-semibold">Type</th>
+                <th class="px-4 py-3 font-semibold">MAP / User Tag</th>
+                <th class="px-4 py-3 font-semibold">PDB</th>
+                <th class="px-4 py-3 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="cat-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- Bottom Pagination Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50/70 border-t border-slate-200 text-xs">
+          <span id="cat-count-bottom" class="text-slate-500"></span>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-slate-500">
+              Jump to page:
+              <input id="cat-jump" type="number" min="1" value="1" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </label>
+            <button class="cat-prev px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium text-slate-700 transition">← Previous</button>
+            <span class="cat-page-label font-mono text-slate-600 px-1">Page 1 / 1</span>
+            <button class="cat-next px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium text-slate-700 transition">Next →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BATCH CONVERSION ==================== -->
+    <section id="tab-batch" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-slate-800">Batch Sequence Conversion</h2>
+            <p class="text-xs text-slate-500">Upload a <code class="font-mono">.txt</code> or <code class="font-mono">.fasta</code> file or paste up to 500 modified peptide sequences.</p>
+          </div>
+          <button id="load-sample-fasta" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">Load Sample FASTA</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Modern Drag & Drop Dropzone -->
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-slate-700">Upload File</span>
+            <label id="dropzone" for="batch-file" class="flex flex-col items-center justify-center text-center border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 rounded-2xl p-6 min-h-[168px] cursor-pointer transition">
+              <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2.5">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+              </div>
+              <p class="text-sm font-medium text-slate-700">Drag & drop a <span class="font-mono text-indigo-600">.fasta</span> or <span class="font-mono text-indigo-600">.txt</span> file here</p>
+              <p class="text-xs text-slate-400 mt-1">or click to browse from your computer</p>
+              <input id="batch-file" type="file" accept=".txt,.fa,.fasta" class="sr-only" />
+            </label>
+            <div id="file-chip" class="hidden items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
+              <span id="file-chip-name" class="font-mono truncate"></span>
+              <button id="clear-file-btn" type="button" class="text-indigo-600 hover:text-indigo-900 font-semibold shrink-0">Remove</button>
+            </div>
+          </div>
+
+          <!-- Paste Textarea + Live Sequence Counter -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="batch-text" class="text-xs font-semibold text-slate-700">Or Paste Sequences (FASTA or One Per Line)</label>
+              <span id="batch-counter" class="text-xs font-mono text-slate-500">0 / 500 sequences detected</span>
+            </div>
+            <textarea id="batch-text" rows="6" placeholder=">pep1&#10;ACDEFG&#10;>pep2&#10;A{d}CYQS&#10;>pep3&#10;ACDE{cyc:n-c}"
+              class="w-full font-mono text-xs p-3.5 rounded-2xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed min-h-[168px]"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="batch-btn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition">
+              <svg id="batch-spinner" class="hidden w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+              <span>Run Batch Conversion</span>
+            </button>
+            <button id="dl-csv-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+              <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+              Download CSV
+            </button>
+          </div>
+          <div id="batch-badges" class="hidden flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span id="badge-total" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700"></span>
+            <span id="badge-ok" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
+            <span id="badge-err" class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200"></span>
+          </div>
+        </div>
+
+        <div id="batch-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm px-4 py-3" role="alert"></div>
+      </div>
+
+      <!-- Batch Results Table -->
+      <div id="batch-results-wrap" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="table-scroll max-h-[520px] overflow-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-4 py-3 font-semibold">ID</th>
+                <th class="px-4 py-3 font-semibold">Sequence</th>
+                <th class="px-4 py-3 font-semibold">Formula / MW</th>
+                <th class="px-4 py-3 font-semibold">SMILES / Error</th>
+              </tr>
+            </thead>
+            <tbody id="batch-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SYNTAX GUIDE ==================== -->
+    <section id="tab-syntax" class="tab-panel hidden">
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-base font-semibold text-slate-800">MAP Sequence Syntax Reference</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Click <strong>Try in Converter</strong> on any syntax pattern to load it directly into the Convert tab.</p>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Feature</th>
+                <th class="px-4 py-3 font-semibold">Syntax</th>
+                <th class="px-4 py-3 font-semibold">Example</th>
+                <th class="px-4 py-3 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="syntax-tbody" class="divide-y divide-slate-100">
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">Standard Amino Acids</td>
+                <td class="px-4 py-3 font-mono text-slate-600">20 1-letter codes</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">ACDEFG</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="ACDEFG">Try in Converter</button></td>
+              </tr>
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">D-Amino Acid</td>
+                <td class="px-4 py-3 font-mono text-slate-600">X{d}</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">A{d}CYQS</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="A{d}CYQS">Try in Converter</button></td>
+              </tr>
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">Post-Translational Mod</td>
+                <td class="px-4 py-3 font-mono text-slate-600">X{ptm:CODE}</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">A{ptm:mod}C</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="A{ptm:mod}C">Try in Converter</button></td>
+              </tr>
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">N- / C-Terminal Mod</td>
+                <td class="px-4 py-3 font-mono text-slate-600">X{nt:CODE} / X{ct:CODE}</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">A{nt:DiMe1}CDEF</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="A{nt:DiMe1}CDEF">Try in Converter</button></td>
+              </tr>
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">Non-Natural Residue</td>
+                <td class="px-4 py-3 font-mono text-slate-600">{nnr:CODE}</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">AG{nnr:CODE}KPW</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="AG{nnr:CODE}KPW">Try in Converter</button></td>
+              </tr>
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">Head-to-Tail Cyclization</td>
+                <td class="px-4 py-3 font-mono text-slate-600">{cyc:n-c}</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">ACDE{cyc:n-c}</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="ACDE{cyc:n-c}">Try in Converter</button></td>
+              </tr>
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-800">Disulfide / Residue Bridge</td>
+                <td class="px-4 py-3 font-mono text-slate-600">{cyc:i-j}</td>
+                <td class="px-4 py-3 font-mono text-indigo-700">ACDC{cyc:2-4}</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="ACDC{cyc:2-4}">Try in Converter</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-4 text-xs text-slate-600 leading-relaxed">
+          Powered by <a href="https://github.com/raghavagps/pepmodsmi" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-medium underline">raghavagps/pepmodsmi</a> and RDKit. For exact PTM, terminal, and non-natural residue codes, browse the <strong>Modifications</strong> tab and click <strong>Insert</strong> to append valid tags directly to your sequence.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white text-center text-xs text-slate-500 py-3.5 px-4">
+    PepModSMI Web Interface · Built on <a href="https://github.com/raghavagps/pepmodsmi" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-medium">raghavagps/pepmodsmi</a>
+  </footer>
+
+  <script>
+    let lastSvg = "", lastMol = "", lastCsv = "", zoom = 1;
+    let catOffset = 0, catLimit = 50, catTotal = 0, catTimer = null;
+    let droppedFile = null;
+
+    // Fallback preview data used only if /api/* is unavailable (e.g. static preview)
+    const FALLBACK_CATALOGUE = [
+      { "Natural Amino Acid": "Alanine/Ala/A", "Modifications": "N,2-dimethyl-L-alanine", "Type": "Dimethylation (2)", "User Input": "{nt:DiMe1}", "MAP notation": "{nt:3WS}", "Actual PDB code": "3WS" },
+      { "Natural Amino Acid": "Alanine/Ala/A", "Modifications": "(2S)-2-cyclopentyl-2-(methylamino)ethanoic acid", "Type": "Methylation (cyclopentyl)", "User Input": "{nt:Meth7}", "MAP notation": "{nt:7VN}", "Actual PDB code": "7VN" },
+      { "Natural Amino Acid": "Alanine/Ala/A", "Modifications": "N-ACETYLALANINE", "Type": "Acetylation", "User Input": "{nt:Acet}", "MAP notation": "{nt:AYA}", "Actual PDB code": "AYA" },
+      { "Natural Amino Acid": "Alanine/Ala/A", "Modifications": "3-cyclohexyl-N-methyl-L-alanine", "Type": "Methylation (cyclohexyl)", "User Input": "{nt:Meth8}", "MAP notation": "{nt:H7V}", "Actual PDB code": "H7V" },
+      { "Natural Amino Acid": "Serine/Ser/S", "Modifications": "O-phospho-L-serine", "Type": "Phosphorylation", "User Input": "{ptm:SEP}", "MAP notation": "{ptm:SEP}", "Actual PDB code": "SEP" },
+      { "Natural Amino Acid": "Proline/Pro/P", "Modifications": "4-hydroxy-L-proline", "Type": "Hydroxylation", "User Input": "{ptm:HYP}", "MAP notation": "{ptm:HYP}", "Actual PDB code": "HYP" }
+    ];
+    const FALLBACK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="none"/><g stroke="#334155" stroke-width="2.2" fill="none" stroke-linecap="round"><path d="M70 150 L115 125 L160 150 L205 125 L250 150 L295 125 L340 150 L385 125 L430 150 L475 125 L520 150 L565 125"/><path d="M115 125 L115 80 M205 125 L205 80 M295 125 L295 80 M385 125 L385 80 M475 125 L475 80"/><path d="M160 150 L160 198 M250 150 L250 198 M340 150 L340 198 M430 150 L430 198 M520 150 L520 198"/></g><g font-family="JetBrains Mono, monospace" font-size="13" font-weight="600" text-anchor="middle"><text x="54" y="154" fill="#2563eb">H2N</text><text x="115" y="72" fill="#dc2626">O</text><text x="205" y="72" fill="#dc2626">O</text><text x="295" y="72" fill="#dc2626">O</text><text x="385" y="72" fill="#dc2626">O</text><text x="475" y="72" fill="#dc2626">O</text><text x="160" y="216" fill="#ca8a04">SH</text><text x="250" y="216" fill="#dc2626">COOH</text><text x="340" y="216" fill="#4f46e5">D-Ala</text><text x="430" y="216" fill="#2563eb">His</text><text x="520" y="216" fill="#2563eb">Lys</text><text x="586" y="129" fill="#dc2626">OH</text></g></svg>`;
+
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const formatFormula = (f) => esc(f).replace(/(\d+)/g, "<sub>$1</sub>");
+    const errMsg = (d) => Array.isArray(d) ? d.map((x) => x.msg).join("; ") : d;
+
+    function showToast(text, showGoConvert = false) {
+      const toast = document.getElementById("toast");
+      const action = document.getElementById("toast-action");
+      document.getElementById("toast-msg").textContent = text;
+      action.classList.toggle("hidden", !showGoConvert);
+      toast.classList.remove("hidden");
+      toast.classList.add("flex");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add("hidden");
+        toast.classList.remove("flex");
+      }, showGoConvert ? 3800 : 2200);
+    }
+    document.getElementById("toast-action").addEventListener("click", () => {
+      document.getElementById("toast").classList.add("hidden");
+      switchTab("converter");
+      document.getElementById("seq-input").focus();
+    });
+
+    async function copyText(str) {
+      try {
+        await navigator.clipboard.writeText(str);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // Health pill fetch
+    async function loadHealth() {
+      try {
+        const r = await fetch("/api/health");
+        if (!r.ok) throw new Error();
+        const data = await r.json();
+        const count = Number(data.catalogue_entries || 0).toLocaleString();
+        document.getElementById("health-text").textContent = `${count} Modifications Loaded`;
+      } catch {
+        document.getElementById("health-dot").className = "w-2 h-2 rounded-full bg-amber-400";
+        document.getElementById("health-text").textContent = "1,653 Modifications (Preview)";
+      }
+    }
+
+    // Tab switching
+    function switchTab(name) {
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+      document.getElementById(`tab-${name}`).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        const active = b.dataset.tab === name;
+        b.setAttribute("aria-selected", String(active));
+        if (active) {
+          b.className = "tab-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-indigo-400 bg-slate-100/95 text-slate-900 transition whitespace-nowrap";
+        } else {
+          b.className = "tab-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap";
+        }
+      });
+      if (name === "catalogue" && !document.getElementById("cat-tbody").children.length) loadCatalogue();
+    }
+    document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    // Residue Chain Visualizer
+    function drawChain() {
+      const seq = document.getElementById("seq-input").value;
+      const beads = [], cyc = [];
+      for (const t of seq.match(/\{[^}]*\}|[A-Za-z]/g) || []) {
+        if (t[0] !== "{") {
+          beads.push({ a: t.toUpperCase(), kind: "std", tag: "" });
+        } else if (t.startsWith("{cyc:")) {
+          cyc.push(t.slice(5, -1));
+        } else if (t.startsWith("{nnr:")) {
+          beads.push({ a: "X", kind: "mod", tag: t.slice(1, -1) });
+        } else if (beads.length) {
+          const last = beads[beads.length - 1];
+          if (t === "{d}") { last.kind = "d"; last.tag = "D-AA"; }
+          else { last.kind = "mod"; last.tag = t.slice(1, -1); }
+        }
+      }
+
+      document.getElementById("chain-count").textContent = beads.length ? `${beads.length} residue${beads.length === 1 ? "" : "s"}` : "0 residues";
+
+      const chainEl = document.getElementById("chain");
+      if (!beads.length) {
+        chainEl.innerHTML = `<span class="text-xs text-slate-400 px-2">Type a peptide sequence to preview residues...</span>`;
+      } else {
+        chainEl.innerHTML = beads.map((b, idx) => {
+          const styleMap = {
+            std: "bg-indigo-50 text-indigo-800 border-indigo-200",
+            d: "bg-rose-50 text-rose-800 border-rose-300",
+            mod: "bg-amber-50 text-amber-900 border-amber-300"
+          };
+          const connector = idx < beads.length - 1 ? `<span class="w-3 h-0.5 bg-slate-300 shrink-0"></span>` : "";
+          const tagPill = b.tag ? `<span class="ml-1 px-1 py-0.2 rounded text-[9px] font-semibold bg-white/80 border border-current/20">${esc(b.tag)}</span>` : "";
+          return `<span class="inline-flex items-center px-2 py-1 rounded-lg border text-xs font-mono font-semibold shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${styleMap[b.kind]}" title="Position ${idx + 1}: ${esc(b.a)} ${esc(b.tag)}"><span class="text-[9px] opacity-55 mr-1">${idx + 1}</span>${esc(b.a)}${tagPill}</span>${connector}`;
+        }).join("");
+      }
+
+      const cycEl = document.getElementById("cyc-badges");
+      if (cyc.length) {
+        cycEl.classList.remove("hidden");
+        cycEl.innerHTML = cyc.map((c) =>
+          `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Cyclization: ${esc(c)}</span>`
+        ).join("");
+      } else {
+        cycEl.classList.add("hidden");
+        cycEl.innerHTML = "";
+      }
+    }
+
+    document.getElementById("seq-input").addEventListener("input", drawChain);
+    document.getElementById("clear-seq-btn").addEventListener("click", () => {
+      document.getElementById("seq-input").value = "";
+      drawChain();
+      document.getElementById("seq-input").focus();
+    });
+
+    // Zoom controls
+    function applyZoom() {
+      const svg = document.querySelector("#svg-inner svg");
+      if (svg) svg.style.transform = `scale(${zoom})`;
+      document.getElementById("zoom-fit").textContent = `${Math.round(zoom * 100)}%`;
+    }
+    document.getElementById("zoom-in").addEventListener("click", () => { zoom = Math.min(2.2, +(zoom + 0.2).toFixed(1)); applyZoom(); });
+    document.getElementById("zoom-out").addEventListener("click", () => { zoom = Math.max(0.6, +(zoom - 0.2).toFixed(1)); applyZoom(); });
+    document.getElementById("zoom-fit").addEventListener("click", () => { zoom = 1; applyZoom(); });
+
+    // Single Conversion
+    function renderConversionResult(data, isPreview = false) {
+      lastSvg = data.svg || "";
+      lastMol = data.molblock || "";
+      zoom = 1;
+      document.getElementById("preview-mode-badge").classList.toggle("hidden", !isPreview);
+      document.getElementById("svg-inner").innerHTML = lastSvg;
+      applyZoom();
+
+      document.getElementById("smiles-out").value = data.smiles;
+      document.getElementById("smiles-len").textContent = `${data.smiles.length} chars`;
+
+      const p = data.properties;
+      const metrics = [
+        ["Formula", formatFormula(p.formula), ""],
+        ["Mol. Weight", esc(p.molecular_weight), "Da"],
+        ["Exact Mass", esc(p.exact_mass), "Da"],
+        ["LogP", esc(p.logp), "Crippen"],
+        ["TPSA", esc(p.tpsa), "Å²"],
+        ["HBD / HBA", `${esc(p.hbd)} / ${esc(p.hba)}`, "count"],
+        ["Rotatable Bonds", esc(p.rotatable_bonds), "bonds"],
+        ["Heavy Atoms", esc(p.heavy_atoms), "atoms"]
+      ];
+      document.getElementById("props-grid").innerHTML = metrics.map(([label, val, unit]) =>
+        `<div class="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2.5">
+          <dt class="text-[11px] font-medium text-slate-500">${label}</dt>
+          <dd class="text-sm font-semibold text-slate-900 mt-0.5 flex items-baseline gap-1 flex-wrap">
+            <span>${val}</span>${unit ? `<span class="text-[10px] font-normal text-slate-400">${unit}</span>` : ""}
+          </dd>
+        </div>`
+      ).join("");
+      document.getElementById("conv-result").classList.remove("hidden");
+    }
+
+    async function runConvert() {
+      const seq = document.getElementById("seq-input").value.trim();
+      const errBox = document.getElementById("conv-error");
+      const resBox = document.getElementById("conv-result");
+      const btn = document.getElementById("convert-btn");
+      errBox.classList.add("hidden");
+      drawChain();
+      if (!seq) return;
+
+      btn.disabled = true;
+      document.getElementById("convert-spinner").classList.remove("hidden");
+      document.getElementById("convert-btn-text").textContent = "Converting...";
+
+      try {
+        const r = await fetch("/api/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sequence: seq })
+        });
+        const ct = r.headers.get("content-type") || "";
+        if (!ct.includes("application/json")) throw new Error("__OFFLINE__");
+        const data = await r.json();
+        if (!r.ok) throw new Error(errMsg(data.detail) || "Conversion failed");
+        renderConversionResult(data, false);
+      } catch (e) {
+        if (e.message === "__OFFLINE__" || e instanceof TypeError) {
+          renderConversionResult({
+            smiles: "CC[C@H](C)[C@H](NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)CNC(=O)[C@@H](C)NC(=O)[C@H](CC(=O)O)NC(=O)[C@H](CS)NC(=O)[C@H](C)N)C(=O)N[C@@H](CCCCN)C(=O)N[C@@H](Cc1c[nH]c2ccccc12)C(=O)O",
+            svg: FALLBACK_SVG,
+            molblock: "Preview MOL block (connect FastAPI backend for live RDKit output)",
+            properties: { formula: "C44H65N13O12S", molecular_weight: 1000.15, exact_mass: 999.4596, logp: -2.783, tpsa: 403.91, hbd: 15, hba: 14, rotatable_bonds: 30, heavy_atoms: 70 }
+          }, true);
+        } else {
+          resBox.classList.add("hidden");
+          document.getElementById("conv-error-text").textContent = e.message;
+          errBox.classList.remove("hidden");
+        }
+      } finally {
+        btn.disabled = false;
+        document.getElementById("convert-spinner").classList.add("hidden");
+        document.getElementById("convert-btn-text").textContent = "Convert to SMILES";
+      }
+    }
+
+    document.getElementById("convert-btn").addEventListener("click", runConvert);
+    document.getElementById("seq-input").addEventListener("keydown", (e) => { if (e.key === "Enter") runConvert(); });
+    document.querySelectorAll(".example-btn").forEach((btn) => btn.addEventListener("click", () => {
+      document.getElementById("seq-input").value = btn.dataset.seq;
+      runConvert();
+    }));
+
+    document.getElementById("copy-smiles-btn").addEventListener("click", async () => {
+      const smi = document.getElementById("smiles-out").value;
+      if (!smi) return;
+      await copyText(smi);
+      const lbl = document.getElementById("copy-smiles-label");
+      lbl.textContent = "Copied!";
+      showToast("Isomeric SMILES copied to clipboard");
+      setTimeout(() => { lbl.textContent = "Copy SMILES"; }, 1400);
+    });
+
+    document.getElementById("dl-svg-btn").addEventListener("click", () => { if (lastSvg) downloadBlob(lastSvg, "peptide.svg", "image/svg+xml"); });
+    document.getElementById("dl-mol-btn").addEventListener("click", () => { if (lastMol) downloadBlob(lastMol, "peptide.mol", "chemical/x-mdl-molfile"); });
+
+    // ==================== CATALOGUE ====================
+    function renderCatalogueRows(items, total) {
+      catTotal = total;
+      const totalPages = Math.max(1, Math.ceil(total / catLimit));
+      const curPage = Math.floor(catOffset / catLimit) + 1;
+      const start = total ? catOffset + 1 : 0;
+      const end = Math.min(catOffset + items.length, total);
+
+      const summary = total ? `Showing ${start.toLocaleString()}–${end.toLocaleString()} of ${total.toLocaleString()} modifications` : "No matching modifications found.";
+      document.getElementById("cat-count").textContent = summary;
+      document.getElementById("cat-count-bottom").textContent = summary;
+      document.querySelectorAll(".cat-page-label").forEach((el) => { el.textContent = `Page ${curPage} / ${totalPages}`; });
+      document.querySelectorAll(".cat-prev").forEach((b) => { b.disabled = catOffset <= 0; });
+      document.querySelectorAll(".cat-next").forEach((b) => { b.disabled = catOffset + catLimit >= total; });
+      const jump = document.getElementById("cat-jump");
+      jump.max = totalPages;
+      jump.value = curPage;
+
+      const tbody = document.getElementById("cat-tbody");
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">No entries match your current filters. Try clicking <strong>Reset</strong>.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map((item) => {
+        const tag = item["User Input"] || item["MAP notation"] || "";
+        const pdb = String(item["Actual PDB code"] || "").trim();
+        const pdbHtml = pdb && pdb !== "-" && pdb.toLowerCase() !== "nan"
+          ? `<a href="https://www.rcsb.org/ligand/${encodeURIComponent(pdb)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-mono text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">${esc(pdb)}<span aria-hidden="true">↗</span></a>`
+          : `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-400 font-mono text-[11px]">—</span>`;
+
+        return `<tr class="hover:bg-indigo-50/40 transition-colors">
+          <td class="px-4 py-2.5 font-medium text-slate-800 whitespace-nowrap">${esc(item["Natural Amino Acid"] || "")}</td>
+          <td class="px-4 py-2.5 text-slate-700">${esc(item["Modifications"] || "")}</td>
+          <td class="px-4 py-2.5"><span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px]">${esc(item["Type"] || "—")}</span></td>
+          <td class="px-4 py-2.5 font-mono text-indigo-700 font-medium">${esc(tag)}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap">${pdbHtml}</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            <button type="button" data-tag="${esc(tag)}" class="px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-semibold transition">Insert</button>
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function loadCatalogue() {
+      const q = document.getElementById("cat-search").value.trim();
+      const aa = document.getElementById("cat-aa").value;
+      const modType = document.getElementById("cat-type").value;
+      const params = new URLSearchParams({ limit: String(catLimit), offset: String(catOffset) });
+      if (q) params.set("q", q);
+      if (aa) params.set("aa", aa);
+      if (modType) params.set("mod_type", modType);
+
+      try {
+        const r = await fetch(`/api/catalogue?${params}`);
+        const ct = r.headers.get("content-type") || "";
+        if (!r.ok || !ct.includes("application/json")) throw new Error("__OFFLINE__");
+        const data = await r.json();
+        renderCatalogueRows(data.items, data.total);
+      } catch {
+        const filtered = FALLBACK_CATALOGUE.filter((x) =>
+          (!aa || x["Natural Amino Acid"].toLowerCase().includes(aa.toLowerCase())) &&
+          (!modType || x["Type"].toLowerCase().includes(modType.toLowerCase())) &&
+          (!q || Object.values(x).some((v) => String(v).toLowerCase().includes(q.toLowerCase())))
+        );
+        renderCatalogueRows(filtered.slice(catOffset, catOffset + catLimit), filtered.length);
+      }
+    }
+
+    const resetAndLoadCatalogue = () => { catOffset = 0; loadCatalogue(); };
+    document.getElementById("cat-search").addEventListener("input", () => { clearTimeout(catTimer); catTimer = setTimeout(resetAndLoadCatalogue, 200); });
+    document.getElementById("cat-aa").addEventListener("change", resetAndLoadCatalogue);
+    document.getElementById("cat-type").addEventListener("change", resetAndLoadCatalogue);
+    document.getElementById("cat-limit").addEventListener("change", (e) => { catLimit = Number(e.target.value); resetAndLoadCatalogue(); });
+    document.getElementById("cat-reset").addEventListener("click", () => {
+      document.getElementById("cat-search").value = "";
+      document.getElementById("cat-aa").value = "";
+      document.getElementById("cat-type").value = "";
+      resetAndLoadCatalogue();
+    });
+    document.querySelectorAll(".cat-prev").forEach((b) => b.addEventListener("click", () => { catOffset = Math.max(0, catOffset - catLimit); loadCatalogue(); }));
+    document.querySelectorAll(".cat-next").forEach((b) => b.addEventListener("click", () => { if (catOffset + catLimit < catTotal) { catOffset += catLimit; loadCatalogue(); } }));
+    document.getElementById("cat-jump").addEventListener("change", (e) => {
+      const totalPages = Math.max(1, Math.ceil(catTotal / catLimit));
+      const p = Math.min(totalPages, Math.max(1, Number(e.target.value) || 1));
+      catOffset = (p - 1) * catLimit;
+      loadCatalogue();
+    });
+
+    document.getElementById("cat-tbody").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-tag]");
+      if (!btn) return;
+      const tag = btn.dataset.tag;
+      const input = document.getElementById("seq-input");
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      input.setRangeText(tag, start, end, "end");
+      drawChain();
+      showToast(`Appended ${tag} to sequence`, true);
+    });
+
+    // ==================== BATCH CONVERSION ====================
+    function countPastedSequences(text) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) return 0;
+      if (lines[0].startsWith(">")) return lines.filter((l) => l.startsWith(">")).length;
+      return lines.length;
+    }
+
+    function updateBatchCounter() {
+      const n = countPastedSequences(document.getElementById("batch-text").value);
+      const el = document.getElementById("batch-counter");
+      el.textContent = `${n} / 500 sequences detected`;
+      el.className = n > 500 ? "text-xs font-mono text-rose-600 font-semibold" : "text-xs font-mono text-slate-500";
+    }
+    document.getElementById("batch-text").addEventListener("input", updateBatchCounter);
+
+    document.getElementById("load-sample-fasta").addEventListener("click", () => {
+      document.getElementById("batch-text").value = ">linear_pep\nACDEFG\n>d_amino_pep\nA{d}CYQS\n>cyclic_pep\nACDE{cyc:n-c}\n>nterm_mod\nA{nt:DiMe1}CDEF";
+      clearSelectedFile();
+      updateBatchCounter();
+      showToast("Loaded 4 sample FASTA sequences");
+    });
+
+    function setSelectedFile(file) {
+      droppedFile = file;
+      const chip = document.getElementById("file-chip");
+      document.getElementById("file-chip-name").textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      chip.classList.remove("hidden");
+      chip.classList.add("flex");
+    }
+    function clearSelectedFile() {
+      droppedFile = null;
+      document.getElementById("batch-file").value = "";
+      const chip = document.getElementById("file-chip");
+      chip.classList.add("hidden");
+      chip.classList.remove("flex");
+    }
+    document.getElementById("batch-file").addEventListener("change", (e) => { if (e.target.files[0]) setSelectedFile(e.target.files[0]); });
+    document.getElementById("clear-file-btn").addEventListener("click", clearSelectedFile);
+
+    const dropzone = document.getElementById("dropzone");
+    ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropzone.classList.add("border-indigo-500", "bg-indigo-50/70");
+    }));
+    ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("border-indigo-500", "bg-indigo-50/70");
+    }));
+    dropzone.addEventListener("drop", (e) => {
+      const f = e.dataTransfer.files[0];
+      if (f) setSelectedFile(f);
+    });
+
+    document.getElementById("batch-btn").addEventListener("click", async () => {
+      const pasted = document.getElementById("batch-text").value.trim();
+      const errBox = document.getElementById("batch-error");
+      const btn = document.getElementById("batch-btn");
+      errBox.classList.add("hidden");
+
+      const fd = new FormData();
+      if (droppedFile) {
+        fd.append("file", droppedFile);
+      } else if (pasted) {
+        const name = pasted.startsWith(">") ? "pasted.fasta" : "pasted.txt";
+        fd.append("file", new Blob([pasted], { type: "text/plain" }), name);
+      } else {
+        errBox.textContent = "Upload a .txt/.fasta file or paste sequences first.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      btn.disabled = true;
+      document.getElementById("batch-spinner").classList.remove("hidden");
+      try {
+        const r = await fetch("/api/batch", { method: "POST", body: fd });
+        const ct = r.headers.get("content-type") || "";
+        if (!ct.includes("application/json")) throw new Error("Backend API is not connected in static preview. Run `uvicorn web_app:app --reload` locally to execute batch conversions.");
+        const data = await r.json();
+        if (!r.ok) throw new Error(errMsg(data.detail) || "Batch conversion failed");
+
+        lastCsv = data.csv;
+        document.getElementById("badge-total").textContent = `Total: ${data.total}`;
+        document.getElementById("badge-ok").textContent = `Succeeded: ${data.succeeded}`;
+        document.getElementById("badge-err").textContent = `Failed: ${data.failed}`;
+        document.getElementById("batch-badges").classList.remove("hidden");
+        document.getElementById("dl-csv-btn").classList.toggle("hidden", !data.succeeded);
+
+        const okRows = data.results.map((x) => `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-mono font-medium text-slate-700 whitespace-nowrap">${esc(x.id)}</td>
+          <td class="px-4 py-2.5 font-mono text-slate-800">${esc(x.sequence)}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap text-slate-700">${x.formula ? formatFormula(x.formula) : "—"} <span class="text-slate-400">(${x.mw ?? "—"} Da)</span></td>
+          <td class="px-4 py-2.5 font-mono text-emerald-700 break-all">${esc(x.smiles)}</td>
+        </tr>`);
+        const errRows = data.errors.map((x) => `<tr class="bg-rose-50/60">
+          <td class="px-4 py-2.5 font-mono font-medium text-rose-800 whitespace-nowrap">${esc(x.id)}</td>
+          <td class="px-4 py-2.5 font-mono text-rose-900">${esc(x.sequence)}</td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">Error</span></td>
+          <td class="px-4 py-2.5 text-rose-700">${esc(x.error)}</td>
+        </tr>`);
+
+        document.getElementById("batch-tbody").innerHTML = [...okRows, ...errRows].join("");
+        document.getElementById("batch-results-wrap").classList.remove("hidden");
+      } catch (e) {
+        errBox.textContent = e.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        document.getElementById("batch-spinner").classList.add("hidden");
+      }
+    });
+    document.getElementById("dl-csv-btn").addEventListener("click", () => { if (lastCsv) downloadBlob(lastCsv, "pepmodsmi_results.csv", "text/csv"); });
+
+    // ==================== SYNTAX GUIDE ACTIONS ====================
+    document.getElementById("syntax-tbody").addEventListener("click", (e) => {
+      const btn = e.target.closest(".try-syntax-btn");
+      if (!btn) return;
+      document.getElementById("seq-input").value = btn.dataset.seq;
+      switchTab("converter");
+      runConvert();
+    });
+
+    // Init
+    loadHealth();
+    drawChain();
+    runConvert();
+  </script>
+</body>
+</html>

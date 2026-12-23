@@ -1,1 +1,4 @@
-rdkit==2025.9.3
+rdkit
+fastapi
+uvicorn[standard]
+python-multipart
