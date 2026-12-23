@@ -169,6 +169,8 @@ def render_page(tab: str) -> str:
     page = replace_once(r'(<meta property="og:url" content=").*?(")', url, page)
     page = replace_once(r'(<span id="page-heading"[^>]*>).*?(</span>)', html.escape(info["heading"]), page)
 
+    page = replace_once(r'("@type": "WebApplication".*?"url": ").*?(")', SITE_URL + "/", page)
+
     client_pages = {name: {**p, "url": SITE_URL + p["path"]} for name, p in PAGES.items()}
     data = json.dumps(client_pages).replace("<", "\\u003c")
     page = replace_once(r'(<script type="application/json" id="page-data">).*?(</script>)', data, page)
