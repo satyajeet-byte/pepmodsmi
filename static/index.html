@@ -50,6 +50,18 @@
     .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "PepModSMI",
+    "url": "https://pepmodsmi.onrender.com/",
+    "description": "Convert modified peptide sequences in MAP format to SMILES, 2D structure and molecular properties.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+  }
+  </script>
   <script type="application/json" id="page-data">{}</script>
 </head>
 <body class="bg-slate-100/80 text-slate-900 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -227,6 +239,35 @@
             <dl id="props-grid" class="grid grid-cols-2 gap-2.5"></dl>
           </div>
         </div>
+      </div>
+
+      <!-- About & FAQ: plain text that search engines and new users can read -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-4 text-sm text-slate-600 leading-relaxed">
+        <h2 class="text-base font-semibold text-slate-800">Convert a modified peptide sequence to SMILES</h2>
+        <p>PepModSMI is a free online tool that turns a peptide sequence into SMILES, including peptides with chemical modifications. Type the sequence in MAP format and select <strong>Convert to SMILES</strong>. You get the isomeric SMILES, a 2D structure that you can download as SVG or MOL, and properties such as molecular weight, LogP and TPSA.</p>
+        <h2 class="text-base font-semibold text-slate-800">Frequently asked questions</h2>
+        <dl class="space-y-4">
+          <div>
+            <dt class="font-semibold text-slate-800">What is SMILES?</dt>
+            <dd class="mt-1">SMILES (Simplified Molecular Input Line Entry System) writes a molecule as a single line of text. Chemistry software can read it to draw the structure or calculate properties. Isomeric SMILES also records stereochemistry, so L- and D-amino acids stay different.</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-800">What is MAP format?</dt>
+            <dd class="mt-1">MAP (Modification and Annotation in Proteins) extends the FASTA format. Modifications are written in curly braces next to the one-letter amino acid code. For example, <code>A{d}</code> is D-alanine and <code>S{ptm:phos}</code> is phosphoserine. See the <a href="/syntax" class="text-indigo-600 underline">syntax guide</a> or the <a href="https://arxiv.org/abs/2505.03403" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline">MAP format paper</a>.</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-800">Which peptide modifications are supported?</dt>
+            <dd class="mt-1">The database has 1,653 entries, including post-translational modifications, N- and C-terminal modifications and non-natural residues. You can search them in the <a href="/catalogue" class="text-indigo-600 underline">modification catalogue</a>.</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-800">Can I convert cyclic peptides to SMILES?</dt>
+            <dd class="mt-1">Yes. Add <code>{cyc:n-c}</code> for head-to-tail cyclization, or <code>{cyc:2-4}</code> to join residues 2 and 4, for example with a disulfide bond between two cysteines.</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-800">Can I convert many peptides at once?</dt>
+            <dd class="mt-1">Yes. The <a href="/batch" class="text-indigo-600 underline">batch page</a> accepts a TXT or FASTA file with up to 500 sequences and gives the results as a CSV file.</dd>
+          </div>
+        </dl>
       </div>
     </section>
 
@@ -439,8 +480,8 @@
               <tr class="hover:bg-slate-50/70">
                 <td class="px-4 py-3 font-medium text-slate-800">Post-Translational Mod</td>
                 <td class="px-4 py-3 font-mono text-slate-600">X{ptm:CODE}</td>
-                <td class="px-4 py-3 font-mono text-indigo-700">A{ptm:mod}C</td>
-                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="A{ptm:mod}C">Try in Converter</button></td>
+                <td class="px-4 py-3 font-mono text-indigo-700">AS{ptm:phos}G</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="AS{ptm:phos}G">Try in Converter</button></td>
               </tr>
               <tr class="hover:bg-slate-50/70">
                 <td class="px-4 py-3 font-medium text-slate-800">N- / C-Terminal Mod</td>
@@ -451,8 +492,8 @@
               <tr class="hover:bg-slate-50/70">
                 <td class="px-4 py-3 font-medium text-slate-800">Non-Natural Residue</td>
                 <td class="px-4 py-3 font-mono text-slate-600">{nnr:CODE}</td>
-                <td class="px-4 py-3 font-mono text-indigo-700">AG{nnr:CODE}KPW</td>
-                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="AG{nnr:CODE}KPW">Try in Converter</button></td>
+                <td class="px-4 py-3 font-mono text-indigo-700">AG{nnr:NLE}KPW</td>
+                <td class="px-4 py-3 text-right"><button class="try-syntax-btn px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition" data-seq="AG{nnr:NLE}KPW">Try in Converter</button></td>
               </tr>
               <tr class="hover:bg-slate-50/70">
                 <td class="px-4 py-3 font-medium text-slate-800">Head-to-Tail Cyclization</td>
