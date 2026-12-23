@@ -22,6 +22,13 @@ Built as a public web deployment of [raghavagps/pepmodsmi](https://github.com/ra
 * **Batch Conversion:** Drag-and-drop `.txt` or `.fasta` upload (or paste up to 500 sequences) with summary metrics, row-level error reporting, and **CSV** export.
 * **Interactive Syntax Guide:** Complete MAP syntax reference with one-click **Try in Converter** buttons.
 
+### SEO Improvements
+
+* **Titles and descriptions:** Every page has its own title and meta description for search engines.
+* **Separate pages:** The four tabs have their own URLs: [Convert](https://pepmodsmi.onrender.com/), [Modifications](https://pepmodsmi.onrender.com/catalogue), [Batch](https://pepmodsmi.onrender.com/batch) and [Syntax guide](https://pepmodsmi.onrender.com/syntax).
+* **Sitemap and robots file:** [`sitemap.xml`](https://pepmodsmi.onrender.com/sitemap.xml) and [`robots.txt`](https://pepmodsmi.onrender.com/robots.txt) give search engines the list of pages.
+* **Intro and visual FAQ:** The home page explains SMILES, MAP format, cyclic peptides and batch conversion with pictures and little text.
+
 ### Core Chemistry Support
 
 * 20 standard L-amino acids
@@ -90,8 +97,6 @@ python stitch.py -i input.fasta -o output.csv
 
 * Supported inputs: `.txt` (one MAP sequence per line) and `.fasta` (standard FASTA headers + sequences).
 * Output columns: `ID,sequence,SMILES` written to `output.csv`, with any failed rows logged to `output.csv.errors`.
-
-*(The upstream Python package is also available on PyPI via `pip install pepmodsmi`.)*
 
 ---
 
